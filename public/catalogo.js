@@ -41,6 +41,7 @@ async function consultarApi(caminho, opcoes = {}) {
 function mostrarMensagem(id, mensagem, erro = false) {
   let elemento = document.getElementById(id);
   elemento.classList.toggle("erro", erro);
+  elemento.textContent = mensagem;
 }
 
 function atualizarBotoesLista() {

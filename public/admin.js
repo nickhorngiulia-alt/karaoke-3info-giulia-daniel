@@ -18,6 +18,17 @@ function impedirEnvioPendente(evento) {
 
 function apresentarSelecao(evento) {
   let musica = evento.detail;
+  if (musica !== null){
+    btnExcluir.disabled = false;
+    idEmEdicao = musica.id;
+    document.querySelector("#titulo-formulario").innerHTML = `Editando música ${musica.nome}`;
+    document.querySelector("#salvar-musica").textContent = `Salvar Alteração`;
+  } else {
+    idEmEdicao = null;
+    btnExcluir.disabled = true;
+    document.querySelector("#titulo-formulario").innerHTML = "Cadastrar música";
+    document.querySelector("#salvar-musica").textContent = "Cadastrar";
+  }
   document.getElementById("nome").value = musica ? musica.nome : "";
   document.getElementById("artista").value = musica ? musica.artista.nome : "";
   mostrarMensagem("estado-formulario", musica ? "Dados consultados. Edição e exclusão pendentes de integração." : "");
@@ -67,11 +78,48 @@ async function salvarMusica(evento) {
 // Durante o envio, desabilitar controles e usar definirCatalogoOcupado(true).
 // Restaurar controles no finally; não perder os campos quando ocorrer falha.
 
+
 // TODO 3 — EXCLUSÃO: criar excluirMusica(), exigir seleção e window.confirm,
 // e enviar DELETE /api/musicas/:id somente após confirmar. HTTP 200 retorna
 // {mensagem,musica}. Limpar seleção/formulário, await carregarMusicas() e
 // mostrar resultado. Ligar excluir-musica e habilitá-lo apenas com seleção.
 // Cancelar a confirmação não altera dados. Tratar falhas e envio duplicado.
 
+//mostrarMensagem("estado-formulario", /* 5 */, //false);
+//} catch (erro) { mostrarMensagem("estado-formulario", /* 6 */, true); }
+//finally { definirCatalogoOcupado(false); }
+//} 
+async function excluirMusica() {
+  if (idEmEdicao === null) {
+    return;
+  }
+  const confirmou = window.confirm('Excluir a música ' + idEmEdicao + '?');
+  if (!confirmou) {
+    mostrarMensagem('estado-formulario', 'Exclusão cancelada.', false);
+    return;
+  }
+  btnExcluir.disabled = true;
+  definirCatalogoOcupado(true);
+  try {
+    const resultado = await consultarApi('/api/musicas/' + idEmEdicao, {
+      method: 'DELETE',
+    });
+    limparSelecao();
+    await carregarMusicas();
+    mostrarMensagem(
+      'estado-formulario',
+      resultado.mensagem || `Música ${resultado.musica.id} excluída.`,
+      false
+    );
+  } catch (erro) {
+    mostrarMensagem('estado-formulario', erro.message, true);
+  } finally {
+    definirCatalogoOcupado(false);
+     btnExcluir.disabled = idEmEdicao === null;
+  }
+}
+
 document.getElementById("formulario-musica").addEventListener("submit", salvarMusica);
 document.addEventListener("musica-selecionada", apresentarSelecao);
+let btnExcluir = document.querySelector("#excluir-musica");
+btnExcluir.addEventListener("click", excluirMusica);
