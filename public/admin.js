@@ -1,5 +1,6 @@
 "use strict";
 let idEmEdicao = null;
+let envioEmAndamento = false;
 // Roteiro: implemente uma tarefa por vez e confira o resultado na interface.
 // catalogo.js já oferece consultarApi(caminho, opcoes), carregarMusicas(),
 // limparSelecao(), mostrarMensagem(id, texto, erro) e definirCatalogoOcupado(bool).
@@ -13,7 +14,7 @@ let idEmEdicao = null;
 
 function impedirEnvioPendente(evento) {
   evento.preventDefault();
-  mostrarMensagem("estado-formulario", "Cadastro e edição ainda precisam ser integrados nas tarefas.");
+  mostrarMensagem("estado-formulario");
 }
 
 function apresentarSelecao(evento) {
@@ -31,7 +32,7 @@ function apresentarSelecao(evento) {
   }
   document.getElementById("nome").value = musica ? musica.nome : "";
   document.getElementById("artista").value = musica ? musica.artista.nome : "";
-  mostrarMensagem("estado-formulario", musica ? "Dados consultados. Edição e exclusão pendentes de integração." : "");
+  mostrarMensagem("estado-formulario", musica ? "Dados consultados." : "");
 }
 
 // TODO 1 — CADASTRO: criar salvarMusica(evento), bloquear envio padrão e duplo
@@ -49,12 +50,31 @@ async function salvarMusica(evento) {
     if (!nome || !artista) {
         mostrarMensagem('estado-formulario', 'Preencha todos os campos.', true);
         return;
+    } if (envioEmAndamento) {
+    return;
     }
+    envioEmAndamento = true;
+    document.querySelector("#salvar-musica").disabled = true;
 
     const editando = idEmEdicao !== null;
     const caminho = editando ? '/api/musicas/' + idEmEdicao : '/api/musicas';
     definirCatalogoOcupado(true);
     try {
+      if (!editando) {
+        const musicas = await consultarApi("/api/musicas");
+        const repetida = musicas.some((m) =>
+        m.nome.trim().toLowerCase() === nome.toLowerCase() &&
+        m.artista.nome.trim().toLowerCase() === artista.toLowerCase()
+    );
+  if (repetida) {
+    mostrarMensagem(
+      "estado-formulario",
+      "Já existe uma música cadastrada com este nome e artista.",
+      true
+    );
+    return;
+  }
+}
         const musica = await consultarApi(caminho, {
             method: editando ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -66,7 +86,9 @@ async function salvarMusica(evento) {
     } catch (erro) {
         mostrarMensagem('estado-formulario', erro.message, true); 
     } finally {
-        definirCatalogoOcupado(false);
+      envioEmAndamento = false;
+      document.querySelector("#salvar-musica").disabled = false;
+      definirCatalogoOcupado(false);
     }
 }
 
@@ -108,14 +130,14 @@ async function excluirMusica() {
     await carregarMusicas();
     mostrarMensagem(
       'estado-formulario',
-      resultado.mensagem || `Música ${resultado.musica.id} excluída.`,
+      resultado.mensagem || `Música ${resultado.musica} excluída.`,
       false
     );
   } catch (erro) {
     mostrarMensagem('estado-formulario', erro.message, true);
   } finally {
+    btnExcluir.disabled = idEmEdicao === null;
     definirCatalogoOcupado(false);
-     btnExcluir.disabled = idEmEdicao === null;
   }
 }
 
@@ -123,3 +145,4 @@ document.getElementById("formulario-musica").addEventListener("submit", salvarMu
 document.addEventListener("musica-selecionada", apresentarSelecao);
 let btnExcluir = document.querySelector("#excluir-musica");
 btnExcluir.addEventListener("click", excluirMusica);
+document.querySelector("#nova-musica").addEventListener("click", limparSelecao);

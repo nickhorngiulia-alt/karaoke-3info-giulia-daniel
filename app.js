@@ -39,13 +39,22 @@ function criarApp(musicaDAO) {
     });
 
     app.post('/api/musicas', async (req, res, next) => {
-        try {
-            const campos = camposMusica(req.body);
-            if (!campos) return res.status(400).json({ erro: 'Informe nome e artista como textos não vazios' });
-            const musica = await musicaDAO.inserir(campos.nome, campos.artista);
-            res.status(201).json(musica);
-        } catch (erro) { next(erro); }
-    });
+    try {
+        const campos = camposMusica(req.body);
+        if (!campos) return res.status(400).json({ erro: 'Informe nome e artista como textos não vazios' });
+        const musicas = await musicaDAO.listarTodas();
+        const repetida = musicas.some(
+            (m) =>
+                m.nome.trim().toLowerCase() === campos.nome.toLowerCase() &&
+                m.artista.nome.trim().toLowerCase() === campos.artista.toLowerCase()
+        );
+        if (repetida) {
+            return res.status(409).json({ erro: 'Esta música deste artista já está cadastrada.' });
+        }
+        const musica = await musicaDAO.inserir(campos.nome, campos.artista);
+        res.status(201).json(musica);
+    } catch (erro) { next(erro); }
+});
 
     app.put('/api/musicas/:id', async (req, res, next) => {
         try {
